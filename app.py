@@ -403,22 +403,6 @@ if st.session_state.selected_person and st.session_state.selected_date:
 
 st.divider()
 
-# --- ПРОСМОТР ТЕКУЩЕЙ ЗАНЯТОСТИ ПО ДАТАМ ---
-with st.expander("📋 Переглянути, хто на яку дату вже записався", expanded=False):
-    for d in DATES:
-        people_on_date = [
-            f"{p} *(записано: {info['timestamp']})*"
-            for p, info in bookings.items()
-            if info["date"] == d
-        ]
-        free_slots = MAX_PER_DATE - len(people_on_date)
-        st.markdown(f"**{d}** — вільно місць: **{free_slots} з {MAX_PER_DATE}**")
-        if people_on_date:
-            for item in people_on_date:
-                st.markdown(f"- {item}")
-        else:
-            st.caption("Поки що ніхто не записався")
-
 # --- АДМИН-ПАНЕЛЬ ---
 with st.expander("🔐 Адмін-панель (завантаження файлу та керування)"):
     pwd = st.text_input("Введіть пароль адміністратора:", type="password", key="admin_pwd_input")
