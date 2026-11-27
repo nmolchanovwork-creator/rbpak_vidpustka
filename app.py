@@ -192,28 +192,60 @@ st.set_page_config(page_title="Графік відпусток", page_icon="📅
 st.markdown(
     """
     <style>
-    /* Стилизация заблокированных (уже выбравших) фамилий и занятых дат */
+    /* Чёткий контрастный текст на заблокированных (серых) кнопках в любой теме */
     button[disabled] {
-        background-color: #e5e7eb !important;
-        color: #6b7280 !important;
-        border-color: #d1d5db !important;
-        opacity: 0.75 !important;
+        background-color: #cbd5e1 !important;
+        border: 1px solid #94a3b8 !important;
+        opacity: 1 !important;
         cursor: not-allowed !important;
     }
-    .date-card {
-        border: 1px solid #d1d5db;
-        border-radius: 10px;
-        padding: 12px 14px;
-        margin-bottom: 6px;
-        background-color: #f9fafb;
+    button[disabled],
+    button[disabled] p,
+    button[disabled] span,
+    button[disabled] div {
+        color: #1e293b !important;
+        -webkit-text-fill-color: #1e293b !important;
+        font-weight: 500 !important;
     }
-    .date-card-full {
-        border: 1px solid #d1d5db;
+
+    /* Карточка свободной даты — тёмный текст на белом фоне */
+    .date-card {
+        border: 2px solid #3b82f6 !important;
         border-radius: 10px;
         padding: 12px 14px;
         margin-bottom: 6px;
-        background-color: #e5e7eb;
-        color: #6b7280;
+        background-color: #ffffff !important;
+        color: #0f172a !important;
+    }
+    .date-card-title {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: #0f172a !important;
+    }
+    .date-badge-ok {
+        margin-top: 4px;
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: #15803d !important;
+    }
+
+    /* Карточка полностью занятой даты — тёмный текст на сером фоне */
+    .date-card-full {
+        border: 2px solid #94a3b8 !important;
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin-bottom: 6px;
+        background-color: #cbd5e1 !important;
+        color: #1e293b !important;
+    }
+    .date-card-full .date-card-title {
+        color: #1e293b !important;
+    }
+    .date-badge-full {
+        margin-top: 4px;
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: #b91c1c !important;
     }
     </style>
     """,
@@ -254,7 +286,7 @@ filtered_personnel = [
     if search_query.strip().lower() in p.lower()
 ]
 
-with st.container(height=340, border=True):
+with st.container(height=360, border=True):
     if not filtered_personnel:
         st.info("Прізвище не знайдено. Перевірте правильність написання.")
     else:
@@ -308,16 +340,16 @@ for idx, date_str in enumerate(DATES):
 
     with col:
         card_class = "date-card-full" if is_full else "date-card"
-        status_badge = (
-            "🔴 Місць немає (0 з 5)"
+        badge_html = (
+            '<div class="date-badge-full">🔴 Місць немає (0 з 5)</div>'
             if is_full
-            else f"🟢 Доступно місць: **{available} з {MAX_PER_DATE}**"
+            else f'<div class="date-badge-ok">🟢 Доступно місць: {available} з {MAX_PER_DATE}</div>'
         )
         st.markdown(
             f"""
             <div class="{card_class}">
-                <div style="font-size: 1.15rem; font-weight: 700;">📆 {date_str}</div>
-                <div style="margin-top: 4px; font-size: 0.95rem;">{status_badge}</div>
+                <div class="date-card-title">📆 {date_str}</div>
+                {badge_html}
             </div>
             """,
             unsafe_allow_html=True,
