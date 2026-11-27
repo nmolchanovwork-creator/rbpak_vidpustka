@@ -192,7 +192,7 @@ st.set_page_config(page_title="Графік відпусток", page_icon="📅
 st.markdown(
     """
     <style>
-    /* Чёткий контрастный текст на заблокированных (серых) кнопках в любой теме */
+    /* Контрастный текст на заблокированных (серых) кнопках в любой теме */
     button[disabled] {
         background-color: #cbd5e1 !important;
         border: 1px solid #94a3b8 !important;
@@ -208,7 +208,37 @@ st.markdown(
         font-weight: 500 !important;
     }
 
-    /* Карточка свободной даты — тёмный текст на белом фоне */
+    /* Индикатор 3 этапов */
+    .step-bar {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 16px;
+        flex-wrap: wrap;
+    }
+    .step-pill {
+        flex: 1;
+        min-width: 140px;
+        padding: 10px 12px;
+        border-radius: 8px;
+        text-align: center;
+        font-weight: 600;
+        font-size: 0.92rem;
+        border: 1px solid #cbd5e1;
+        background-color: #f1f5f9 !important;
+        color: #475569 !important;
+    }
+    .step-pill-active {
+        background-color: #2563eb !important;
+        border-color: #1d4ed8 !important;
+        color: #ffffff !important;
+    }
+    .step-pill-done {
+        background-color: #dcfce7 !important;
+        border-color: #16a34a !important;
+        color: #15803d !important;
+    }
+
+    /* Карточка свободной даты */
     .date-card {
         border: 2px solid #3b82f6 !important;
         border-radius: 10px;
@@ -229,7 +259,7 @@ st.markdown(
         color: #15803d !important;
     }
 
-    /* Карточка полностью занятой даты — тёмный текст на сером фоне */
+    /* Карточка полностью занятой даты */
     .date-card-full {
         border: 2px solid #94a3b8 !important;
         border-radius: 10px;
@@ -247,24 +277,46 @@ st.markdown(
         font-weight: 700;
         color: #b91c1c !important;
     }
+
+    /* Карточка финального подтверждения */
+    .confirm-box {
+        border: 2px solid #2563eb !important;
+        border-radius: 12px;
+        padding: 18px 20px;
+        margin-bottom: 14px;
+        background-color: #eff6ff !important;
+        color: #0f172a !important;
+    }
+    .confirm-box div {
+        color: #0f172a !important;
+    }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
+if "step" not in st.session_state:
+    st.session_state.step = 1
 if "selected_person" not in st.session_state:
     st.session_state.selected_person = None
 if "selected_date" not in st.session_state:
     st.session_state.selected_date = None
+if "last_success_msg" not in st.session_state:
+    st.session_state.last_success_msg = None
 
 bookings = load_bookings()
 
-# Сбрасываем выбор, если человек уже успел записаться
-if st.session_state.selected_person in bookings:
+# Если выбранного человека уже успели записать — возвращаем на 1-й этап
+if st.session_state.selected_person and st.session_state.selected_person in bookings:
     st.session_state.selected_person = None
     st.session_state.selected_date = None
+    st.session_state.step = 1
 
 st.title("📅 Вибір дати відпустки")
+
+if st.session_state.last_success_msg:
+    st.success(st.session_state.last_success_msg)
+    st.session_state.last_success_msg = None
 
 booked_count = len(bookings)
 total_count = len(PERSONNEL)
@@ -273,132 +325,191 @@ m1.metric("Всього у списку", f"{total_count} чол.")
 m2.metric("Вже обрали дату", f"{booked_count} чол.")
 m3.metric("Ще не обрали", f"{total_count - booked_count} чол.")
 
-st.divider()
+# --- ПАНЕЛЬ ЭТАПОВ ---
+step = st.session_state.step
+s1_cls = "step-pill step-pill-active" if step == 1 else "step-pill step-pill-done"
+s2_cls = (
+    "step-pill step-pill-active"
+    if step == 2
+    else ("step-pill step-pill-done" if step > 2 else "step-pill")
+)
+s3_cls = "step-pill step-pill-active" if step == 3 else "step-pill"
 
-# --- КРОК 1: ВЫБОР ФАМИЛИИ ---
-st.subheader("1️⃣ Оберіть своє прізвище")
-st.caption("Сірим кольором позначені ті, хто вже обрав та затвердив собі дату відпустки (повторний вибір недоступний).")
+st.markdown(
+    f"""
+    <div class="step-bar">
+        <div class="{s1_cls}">1️⃣ Вибір прізвища</div>
+        <div class="{s2_cls}">2️⃣ Вибір дати</div>
+        <div class="{s3_cls}">3️⃣ Підтвердження</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
-search_query = st.text_input("🔍 Пошук за прізвищем:", placeholder="Почніть вводити прізвище...")
+# ==========================================
+# ЕТАП 1: ВИБІР ПРІЗВИЩА
+# ==========================================
+if step == 1:
+    st.subheader("Етап 1 з 3. Оберіть своє прізвище")
+    st.caption("Сірим кольором позначені ті, хто вже закріпив за собою дату відпустки (повторний вибір недоступний).")
 
-filtered_personnel = [
-    p for p in PERSONNEL
-    if search_query.strip().lower() in p.lower()
-]
+    search_query = st.text_input("🔍 Пошук за прізвищем:", placeholder="Почніть вводити прізвище...")
 
-with st.container(height=360, border=True):
-    if not filtered_personnel:
-        st.info("Прізвище не знайдено. Перевірте правильність написання.")
-    else:
-        cols = st.columns(2)
-        for idx, person in enumerate(filtered_personnel):
-            col = cols[idx % 2]
-            is_booked = person in bookings
-            if is_booked:
-                b_info = bookings[person]
-                label = f"🔒 {person} — {b_info['date']} (записано {b_info['timestamp']})"
-                col.button(
-                    label,
-                    key=f"person_{person}",
-                    disabled=True,
-                    use_container_width=True,
+    filtered_personnel = [
+        p for p in PERSONNEL
+        if search_query.strip().lower() in p.lower()
+    ]
+
+    with st.container(height=420, border=True):
+        if not filtered_personnel:
+            st.info("Прізвище не знайдено. Перевірте правильність написання.")
+        else:
+            # Создаём st.columns(2) построчно, чтобы на телефоне порядок не сбивался
+            for row_start in range(0, len(filtered_personnel), 2):
+                row_cols = st.columns(2)
+                for offset in range(2):
+                    idx = row_start + offset
+                    if idx >= len(filtered_personnel):
+                        break
+                    person = filtered_personnel[idx]
+                    col = row_cols[offset]
+                    is_booked = person in bookings
+
+                    if is_booked:
+                        b_info = bookings[person]
+                        label = f"🔒 {person} — {b_info['date']} (записано {b_info['timestamp']})"
+                        col.button(
+                            label,
+                            key=f"person_{person}",
+                            disabled=True,
+                            use_container_width=True,
+                        )
+                    else:
+                        if col.button(
+                            person,
+                            key=f"person_{person}",
+                            use_container_width=True,
+                        ):
+                            st.session_state.selected_person = person
+                            st.session_state.selected_date = None
+                            st.session_state.step = 2
+                            st.rerun()
+
+# ==========================================
+# ЕТАП 2: ВИБІР ДОСТУПНОЇ ДАТИ
+# ==========================================
+elif step == 2:
+    st.subheader("Етап 2 з 3. Оберіть доступну дату відпустки")
+
+    top_info_col, back_btn_col = st.columns([3, 1])
+    top_info_col.info(f"Обрано: **{st.session_state.selected_person}**")
+    if back_btn_col.button("⬅️ Змінити прізвище", use_container_width=True):
+        st.session_state.selected_person = None
+        st.session_state.selected_date = None
+        st.session_state.step = 1
+        st.rerun()
+
+    st.caption("Ліміт — 5 осіб на одну дату. Дати йдуть строго по порядку.")
+
+    date_counts = {d: 0 for d in DATES}
+    for info in bookings.values():
+        d = info["date"]
+        if d in date_counts:
+            date_counts[d] += 1
+
+    # Создаём st.columns(3) построчно — на телефоне даты идут строго по порядку
+    for row_start in range(0, len(DATES), 3):
+        row_cols = st.columns(3)
+        for offset in range(3):
+            idx = row_start + offset
+            if idx >= len(DATES):
+                break
+            date_str = DATES[idx]
+            col = row_cols[offset]
+
+            used = date_counts[date_str]
+            available = max(0, MAX_PER_DATE - used)
+            is_full = available == 0
+
+            with col:
+                card_class = "date-card-full" if is_full else "date-card"
+                badge_html = (
+                    '<div class="date-badge-full">🔴 Місць немає (0 з 5)</div>'
+                    if is_full
+                    else f'<div class="date-badge-ok">🟢 Доступно місць: {available} з {MAX_PER_DATE}</div>'
                 )
-            else:
-                is_selected = st.session_state.selected_person == person
-                label = f"👉 {person}" if is_selected else person
-                if col.button(
-                    label,
-                    key=f"person_{person}",
-                    type="primary" if is_selected else "secondary",
+                st.markdown(
+                    f"""
+                    <div class="{card_class}">
+                        <div class="date-card-title">📆 {date_str}</div>
+                        {badge_html}
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+                btn_text = "Немає місць" if is_full else f"Обрати {date_str}"
+                if st.button(
+                    btn_text,
+                    key=f"date_btn_{date_str}",
+                    disabled=is_full,
                     use_container_width=True,
                 ):
-                    st.session_state.selected_person = person
+                    st.session_state.selected_date = date_str
+                    st.session_state.step = 3
                     st.rerun()
 
-if st.session_state.selected_person:
-    st.success(f"Обрано: **{st.session_state.selected_person}**. Тепер оберіть вільну дату нижче.")
-else:
-    st.warning("Спочатку натисніть на своє прізвище у списку вище.")
+# ==========================================
+# ЕТАП 3: ПІДТВЕРДЖЕННЯ
+# ==========================================
+elif step == 3:
+    st.subheader("Етап 3 з 3. Підтвердження вибору")
 
-st.divider()
+    selected_person = st.session_state.selected_person
+    selected_date = st.session_state.selected_date
 
-# --- КРОК 2: СЕТКА ДАТ ---
-st.subheader("2️⃣ Оберіть дату відпустки (ліміт — 5 осіб на одну дату)")
+    # Проверяем, не заняли ли последнее место, пока человек переходил на этап 3
+    used_now = sum(1 for item in bookings.values() if item["date"] == selected_date)
+    if used_now >= MAX_PER_DATE:
+        st.error(f"На жаль, усі {MAX_PER_DATE} місць на {selected_date} щойно зайняли. Оберіть іншу дату.")
+        st.session_state.selected_date = None
+        st.session_state.step = 2
+        st.rerun()
 
-date_counts = {d: 0 for d in DATES}
-for info in bookings.values():
-    d = info["date"]
-    if d in date_counts:
-        date_counts[d] += 1
+    free_now = MAX_PER_DATE - used_now
 
-grid_cols = st.columns(3)
-for idx, date_str in enumerate(DATES):
-    col = grid_cols[idx % 3]
-    used = date_counts[date_str]
-    available = max(0, MAX_PER_DATE - used)
-    is_full = available == 0
-
-    with col:
-        card_class = "date-card-full" if is_full else "date-card"
-        badge_html = (
-            '<div class="date-badge-full">🔴 Місць немає (0 з 5)</div>'
-            if is_full
-            else f'<div class="date-badge-ok">🟢 Доступно місць: {available} з {MAX_PER_DATE}</div>'
-        )
-        st.markdown(
-            f"""
-            <div class="{card_class}">
-                <div class="date-card-title">📆 {date_str}</div>
-                {badge_html}
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-        btn_disabled = is_full or (st.session_state.selected_person is None)
-        is_date_selected = st.session_state.selected_date == date_str and not is_full
-
-        btn_text = (
-            "Немає місць"
-            if is_full
-            else ("✅ Обрана дата" if is_date_selected else f"Обрати {date_str}")
-        )
-
-        if st.button(
-            btn_text,
-            key=f"date_btn_{date_str}",
-            disabled=btn_disabled,
-            type="primary" if is_date_selected else "secondary",
-            use_container_width=True,
-        ):
-            st.session_state.selected_date = date_str
-            st.rerun()
-
-# --- ПОДТВЕРЖДЕНИЕ ВЫБОРА ---
-if st.session_state.selected_person and st.session_state.selected_date:
-    st.divider()
-    st.info(
-        f"Підтвердіть запис: **{st.session_state.selected_person}** → дата відпустки **{st.session_state.selected_date}**"
+    st.markdown(
+        f"""
+        <div class="confirm-box">
+            <div style="font-size: 1.05rem; margin-bottom: 8px;">Перевірте дані перед закріпленням:</div>
+            <div style="font-size: 1.2rem; font-weight: 700; margin-bottom: 6px;">👤 {selected_person}</div>
+            <div style="font-size: 1.2rem; font-weight: 700; margin-bottom: 6px;">📆 Дата відпустки: {selected_date}</div>
+            <div style="font-size: 0.95rem;">Залишилось місць на цю дату: <b>{free_now} з {MAX_PER_DATE}</b></div>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
+
+    st.warning("Після натискання кнопки підтвердження змінити дату самостійно буде неможливо.")
+
     c1, c2 = st.columns([2, 1])
     if c1.button("✅ ПІДТВЕРДИТИ ТА ЗАКРІПИТИ ДАТУ", type="primary", use_container_width=True):
-        ok, msg = try_book_vacation(
-            st.session_state.selected_person,
-            st.session_state.selected_date,
-        )
+        ok, msg = try_book_vacation(selected_person, selected_date)
         if ok:
+            st.session_state.last_success_msg = msg
             st.session_state.selected_person = None
             st.session_state.selected_date = None
-            st.toast(msg, icon="✅")
+            st.session_state.step = 1
             st.rerun()
         else:
             st.error(msg)
             st.session_state.selected_date = None
+            st.session_state.step = 2
             st.rerun()
 
-    if c2.button("Скасувати вибір", use_container_width=True):
-        st.session_state.selected_person = None
+    if c2.button("⬅️ Обрати іншу дату", use_container_width=True):
         st.session_state.selected_date = None
+        st.session_state.step = 2
         st.rerun()
 
 st.divider()
